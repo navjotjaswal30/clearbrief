@@ -449,10 +449,10 @@ function App() {
     for (const file of files) {
       if (
         !["image/jpeg", "image/png", "application/pdf"].includes(file.type) ||
-        file.size > 6291456 ||
+        file.size > 4194304 ||
         assets.length >= 30
       )
-        throw Error("Choose up to 30 PNG, JPEG or PDF files under 6 MB each.");
+        throw Error("Choose up to 30 PNG, JPEG or PDF files under 4 MB each.");
       if (file.type.startsWith("image")) {
         const bmp = await createImageBitmap(file);
         if (bmp.width * bmp.height > 25000000)
@@ -718,7 +718,7 @@ function App() {
                 <article className="sheet">
                   <h2>Photos & supporting files</h2>
                   <p>
-                    PNG, JPEG or PDF up to 6 MB each. PDFs are stored for
+                    PNG, JPEG or PDF up to 4 MB each. PDFs are stored for
                     reference only.
                   </p>
                   {d.assets.map(

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { blank, templates } from "./model.ts";
 test("Provider contract and structured output validation with an isolated transport", async () => {
   process.env.APPROVED = "yes";
-  process.env.AI_KEY = "test-only";
+  process.env.GEMINI_API_KEY = "test-only";
   const { run } = await import("./engine.ts");
   const d = blank(templates[0]);
   d.notes = "Pilot observations: Blue";
@@ -12,10 +12,23 @@ test("Provider contract and structured output validation with an isolated transp
     blocks: [{ kind: "Paragraph", heading: "Color", text: "Blue" }],
   };
   const fake = (value: unknown) => {
-    global.fetch = async () =>
-      Response.json({
+    global.fetch = async (url, init) => {
+      assert.equal(
+        url,
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      );
+      assert.equal(
+        new Headers(init?.headers).get("Authorization"),
+        "Bearer test-only",
+      );
+      assert.equal(
+        JSON.parse(String(init?.body)).model,
+        process.env.GEMINI_MODEL || "gemini-2.5-flash",
+      );
+      return Response.json({
         choices: [{ message: { content: JSON.stringify(value) } }],
       });
+    };
   };
   fake(templates[0]);
   assert.equal(

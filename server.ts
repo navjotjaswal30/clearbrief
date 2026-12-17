@@ -7,14 +7,14 @@ import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { z } from "zod";
 import { schema, template, examples, type Doc } from "./model.ts";
-import { live, tasks, run } from "./engine.ts";
+import { endpoint, live, tasks, run } from "./engine.ts";
 process.umask(0o077);
 const app = express(),
   db = new DatabaseSync(process.env.DB_PATH || "private.sqlite");
 db.exec(readFileSync("schema.sql", "utf8") + "PRAGMA secure_delete=ON;");
 const users: Record<string, string> = JSON.parse(process.env.USERS || "{}"),
   locked = Object.keys(users).length > 0;
-if (live && !process.env.AI_URL?.startsWith("https://"))
+if (live && !endpoint?.startsWith("https://"))
   throw Error("Set AI_URL to an approved HTTPS endpoint");
 if (
   !locked &&
@@ -119,9 +119,7 @@ app.get("/api/home", (_, res) => {
   res.json({
     docs,
     live,
-    provider: live
-      ? new URL(process.env.AI_URL || "https://api.openai.com").host
-      : "",
+    provider: live ? new URL(endpoint!).host : "",
     ...JSON.parse(String(get.get(u, "settings")!.body)),
   });
 });

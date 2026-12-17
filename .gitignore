@@ -5,3 +5,6 @@ dist
 .npmrc
 __pycache__
 .venv/
+.env.*
+!.env.example
+.vercel/

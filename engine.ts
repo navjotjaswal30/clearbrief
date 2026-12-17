@@ -7,7 +7,15 @@ import {
   type Block,
   type Values,
 } from "./model.ts";
-export const live = process.env.APPROVED === "yes" && !!process.env.AI_KEY;
+const gemini = process.env.GEMINI_API_KEY?.trim();
+const key = gemini || process.env.AI_KEY;
+export const endpoint = gemini
+  ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+  : process.env.AI_URL;
+export const model = gemini
+  ? process.env.GEMINI_MODEL || "gemini-2.5-flash"
+  : process.env.AI_MODEL || "gpt-4.1-mini";
+export const live = process.env.APPROVED === "yes" && !!key;
 export const tasks = [
   "generate",
   "revise",
@@ -22,34 +30,33 @@ async function ask<T extends z.ZodType>(
   data: unknown,
   s: T,
 ) {
-  const response = await fetch(
-    process.env.AI_URL || "https://api.openai.com/v1/chat/completions",
-    {
-      method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(90000),
-      headers: {
-        Authorization: "Bearer " + process.env.AI_KEY,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: process.env.AI_MODEL || "gpt-4.1-mini",
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content:
-              rules +
-              " " +
-              instruction +
-              " JSON schema " +
-              JSON.stringify(z.toJSONSchema(s)),
-          },
-          { role: "user", content: JSON.stringify(data) },
-        ],
-      }),
+  if (!endpoint?.startsWith("https://"))
+    throw Error("Missing approved HTTPS endpoint");
+  const response = await fetch(endpoint!, {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(90000),
+    headers: {
+      Authorization: "Bearer " + key,
+      "Content-Type": "application/json",
     },
-  );
+    body: JSON.stringify({
+      model,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content:
+            rules +
+            " " +
+            instruction +
+            " JSON schema " +
+            JSON.stringify(z.toJSONSchema(s)),
+        },
+        { role: "user", content: JSON.stringify(data) },
+      ],
+    }),
+  });
   if (!response.ok) throw Error();
   return s.parse(
     JSON.parse((await response.json()).choices[0].message.content),

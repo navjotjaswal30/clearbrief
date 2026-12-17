@@ -8,6 +8,18 @@ export async function api(path: string, body?: unknown, method?: string) {
     },
     body: body instanceof File ? body : JSON.stringify(body),
   });
+  if (r.status === 503)
+    throw Error(
+      "Server setup is incomplete. Configure USERS and DATABASE_URL in Vercel, then redeploy.",
+    );
+  if (r.status === 502)
+    throw Error(
+      "The AI service did not return a usable response. Check the model, key and quota, or retry.",
+    );
+  if (r.status === 413)
+    throw Error(
+      "This request exceeds the deployment size limit. Use smaller images or a shorter document.",
+    );
   if (!r.ok)
     throw Error(
       r.status === 429
