@@ -910,3 +910,43 @@ pre {
     display: none;
   }
 }
+.gate {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: linear-gradient(145deg, #eff5ff, #fafbfe);
+}
+.gate form {
+  width: min(100%, 475px);
+  padding: clamp(20px, 5vw, 36px);
+  box-shadow: 0 14px 56px #143d7012;
+}
+.gate .primary {
+  width: 100%;
+}
+.permission {
+  display: block;
+  line-height: 1.55;
+  margin-top: 20px;
+  font-weight: 550;
+}
+.permission input {
+  vertical-align: middle;
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 1100px) {
+  .identity .avatar {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .identity {
+    gap: 1px;
+  }
+  .identity button {
+    padding: 6px;
+    font-size: 11px;
+  }
+}

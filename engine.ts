@@ -7,15 +7,11 @@ import {
   type Block,
   type Values,
 } from "./model.ts";
-const gemini = process.env.GEMINI_API_KEY?.trim();
-const key = gemini || process.env.AI_KEY;
-export const endpoint = gemini
-  ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-  : process.env.AI_URL;
-export const model = gemini
-  ? process.env.GEMINI_MODEL || "gemini-2.5-flash"
-  : process.env.AI_MODEL || "gpt-4.1-mini";
-export const live = process.env.APPROVED === "yes" && !!key;
+const key = process.env.GEMINI_API_KEY?.trim();
+const endpoint =
+  "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+export const configured = !!key;
 export const tasks = [
   "generate",
   "revise",
@@ -215,6 +211,7 @@ export async function run(
   d: Doc,
   prompt: string,
   index: number,
+  live = false,
 ) {
   const { notes, values, t, title, prefs, result } = d;
   const input = { notes, values, t, title, prefs };

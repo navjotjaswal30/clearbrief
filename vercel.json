@@ -17,32 +17,16 @@
       "destination": "/api/export?format=:format"
     },
     {
-      "source": "/api/home",
-      "destination": "/api/router?route=home"
+      "source": "/api/login",
+      "destination": "/api/router?route=login"
     },
     {
-      "source": "/api/settings",
-      "destination": "/api/router?route=settings"
-    },
-    {
-      "source": "/api/file",
-      "destination": "/api/router?route=file"
-    },
-    {
-      "source": "/api/file/:id",
-      "destination": "/api/router?route=file/:id"
-    },
-    {
-      "source": "/api/doc/:id",
-      "destination": "/api/router?route=doc/:id"
+      "source": "/api/session",
+      "destination": "/api/router?route=session"
     },
     {
       "source": "/api/task",
       "destination": "/api/router?route=task"
-    },
-    {
-      "source": "/api/save",
-      "destination": "/api/router?route=save"
     }
   ],
   "headers": [

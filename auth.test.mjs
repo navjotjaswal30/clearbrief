@@ -1,44 +1,74 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-import { scryptSync, randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as wait } from "node:timers/promises";
-const password = randomUUID(),
-  hash = "sample:" + scryptSync(password, "sample", 64).toString("hex");
 const env = {
   ...process.env,
   PORT: "3757",
-  NODE_ENV: "production",
-  APPROVED: "no",
-  DB_PATH: ":memory:",
-  USERS: JSON.stringify({ a: hash, b: hash }),
+  HOST: "127.0.0.1",
+  APP_PASSWORD: randomUUID(),
+  GEMINI_API_KEY: "",
+  TEST_URL: "http://127.0.0.1:3757",
 };
 const child = spawn(process.execPath, ["--import", "tsx", "server.ts"], {
   env,
   stdio: "inherit",
 });
 try {
-  const get = (path, user) =>
-    fetch("http://127.0.0.1:3757/api/" + path, {
-      headers: user
-        ? {
-            Authorization:
-              "Basic " + Buffer.from(user + ":" + password).toString("base64"),
-          }
-        : {},
-    });
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 80; i++) {
     try {
-      await get("home");
+      await fetch(env.TEST_URL);
       break;
     } catch {
       await wait(100);
     }
   }
-  assert.equal((await get("home")).status, 401);
-  const { docs } = await (await get("home", "a")).json();
-  assert.equal((await get("doc/" + docs[0].id, "a")).status, 200);
-  assert.equal((await get("doc/" + docs[0].id, "b")).status, 404);
-  console.log("Authentication and account isolation verified");
+  const post = (route, body, token = "") =>
+    fetch(env.TEST_URL + "/api/" + route, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "X-ClearBrief": "1",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  assert.equal(
+    (
+      await post("login", {
+        password: "wrong",
+        consent: true,
+        processing: true,
+      })
+    ).status,
+    401,
+  );
+  assert.equal((await post("task", {})).status, 401);
+  assert.equal((await post("export/pdf", {})).status, 401);
+  const { token, live } = await (
+    await post("login", {
+      password: env.APP_PASSWORD,
+      consent: true,
+      processing: true,
+    })
+  ).json();
+  assert.equal(live, false);
+  assert.equal(
+    (await post("session", {}, token.replace(".demo.", ".ai."))).status,
+    401,
+  );
+  for (const [cmd, arg] of [
+    ["python", "tests.py"],
+    [process.execPath, "check.mjs"],
+  ]) {
+    const code = await new Promise((resolve) =>
+      spawn(cmd, [arg], {
+        env: { ...env, TEST_TOKEN: token },
+        stdio: "inherit",
+      }).on("close", resolve),
+    );
+    assert.equal(code, 0);
+  }
 } finally {
   child.kill();
 }

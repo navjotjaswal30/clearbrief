@@ -53,7 +53,8 @@ import {
   type Report,
 } from "./model";
 import { Question, Select, Designer, Preferences } from "./fields";
-import { api, task, download, copy } from "./api";
+import Gate, { Attachment } from "./Gate";
+import { api, task, download, copy, lock } from "./api";
 import Banner from "./Banner";
 import Review from "./Review";
 const icons = [
@@ -529,6 +530,17 @@ function App() {
             ))}
           </nav>
           <div className="row identity">
+            <button
+              onClick={() =>
+                act(async () => {
+                  if (d && saved !== "Saved") await save(d);
+                  lock();
+                  location.reload();
+                })
+              }
+            >
+              Sign out
+            </button>
             <button className="demo" onClick={() => M("Privacy & review")}>
               <em />
               {home.live ? "AI enabled" : "Demo mode"}
@@ -725,13 +737,7 @@ function App() {
                     (a, i) =>
                       !a.archived && (
                         <div key={a.id} className="row">
-                          {a.image ? (
-                            <img className="thumb" src={"/api/file/" + a.id} />
-                          ) : (
-                            <a href={"/api/file/" + a.id} download={a.name}>
-                              {a.name}
-                            </a>
-                          )}
+                          <Attachment asset={a} />
                           {a.image && (
                             <input
                               placeholder="Photo caption"
@@ -1210,9 +1216,10 @@ function privacy(h: Home) {
           : "Demo mode uses local rules and fictional examples. Do not enter company information. No AI service is connected."}
       </p>
       <p>
-        Documents and uploaded files are stored on this server. Images appear in
-        exports. File contents are not sent to AI. Delete documents from My
-        Documents.
+        Documents, files and settings are encrypted in this browser only.
+        Clearing site data deletes them. The app server processes drafting
+        requests and renders visible report text and photos for previews and
+        exports. Supporting PDFs stay local. Sign out to change consent.
       </p>
       <p>
         All output is a draft requiring human review. Never treat drafts as
@@ -1221,4 +1228,8 @@ function privacy(h: Home) {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <Gate>
+    <App />
+  </Gate>,
+);

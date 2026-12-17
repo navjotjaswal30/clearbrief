@@ -1,5 +1,4 @@
 """Vercel Python function for private previews and downloads."""
-import base64
 import hashlib
 import hmac
 import json
@@ -7,7 +6,7 @@ import os
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlsplit
 
-import psycopg
+import time
 from render import render
 
 FORMATS = {
@@ -18,41 +17,22 @@ FORMATS = {
 
 
 def authenticate(header):
-    scheme, _, token = header.partition(' ')
-    if scheme.lower() != 'basic':
-        return None
+    password = os.getenv("APP_PASSWORD", "")
+    if len(password)<12 or not header.startswith("Bearer "):
+        return False
     try:
-        user, password = base64.b64decode(token).decode().split(':', 1)
-        salt, expected = json.loads(os.environ['USERS']).get(user, 'invalid:').split(':')
-        actual = hashlib.scrypt(password.encode(), salt=salt.encode(), n=16384, r=8, p=1, dklen=64)
-        if user and hmac.compare_digest(actual.hex(), expected):
-            return user
-    except (ValueError, KeyError):
-        return None
+        exp,mode,mac=header[7:].split(".")
+        expected=hmac.new(password.encode(),f"ClearBrief:{exp}.{mode}".encode(),hashlib.sha256).hexdigest()
+        return mode in ("ai","demo") and int(exp)>time.time()*1000 and hmac.compare_digest(expected,mac)
+    except (ValueError, TypeError):
+        return False
 
 
-def generate(user, doc, fmt):
-    blocks = doc['result']['blocks']
-    if not 0 < len(blocks) <= 250 or len(doc['assets']) > 30:
+def generate(doc, fmt):
+    if not 0<len(doc["blocks"])<=250 or len(doc["images"])>30:
         raise ValueError()
-    ids = {b['text'] for b in blocks if b['kind'] == 'Image' and not b.get('hidden')}
-    if not ids.issubset({a['id'] for a in doc['assets'] if a['image']}):
-        raise ValueError()
-    images = {}
-    with psycopg.connect(os.environ['DATABASE_URL'], connect_timeout=8, prepare_threshold=None) as conn:
-        count = conn.execute("""INSERT INTO cb_rates VALUES(%s,'export',floor(extract(epoch from now())/60),1)
-            ON CONFLICT(owner,category) DO UPDATE SET minute=excluded.minute,
-            count=CASE WHEN cb_rates.minute=excluded.minute THEN cb_rates.count+1 ELSE 1 END RETURNING count""", (user,)).fetchone()[0]
-        if count > 60:
-            return 429, b''
-        if ids:
-            rows = conn.execute("SELECT id,data FROM cb_files WHERE owner=%s AND id=ANY(%s) AND mime IN ('image/png','image/jpeg')", (user, list(ids)))
-            images = {key: base64.b64encode(data).decode() for key, data in rows}
-            if set(images) != ids:
-                return 422, b''
-    payload = dict(title=doc['result']['title'], blocks=blocks, prefs=doc['prefs'], example=doc['example'], images=images)
-    result = render(payload, fmt)
-    return (200, result) if len(result) <= 4400000 else (413, b'')
+    result = render(doc,fmt)
+    return (200, result) if len(result)<=4400000 else (413,b"")
 
 
 class handler(BaseHTTPRequestHandler):
@@ -68,7 +48,7 @@ class handler(BaseHTTPRequestHandler):
             return self.send_error(400)
         try:
             doc = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-            status, output = generate(user, doc, fmt)
+            status, output = generate(doc, fmt)
         except Exception:
             return self.send_error(422)
         self.send_response(status)
